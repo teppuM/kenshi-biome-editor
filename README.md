@@ -10,7 +10,23 @@ Open the live editor directly in your browser (no download or installation requi
 
 https://teppum.github.io/kenshi-biome-editor/
 
+New to biome map editing? Open the built-in interactive walkthrough directly:
+
+https://teppum.github.io/kenshi-biome-editor/#guide
+
 Everything runs locally inside your browser - none of your game files are uploaded anywhere. You can also download `index.html` from this repository and double-click it to run completely offline.
+
+## Examples
+
+Each pair below was captured at the exact same world coordinates, camera angle, and 11:00 in-game time in MeitouClient (`https://meitou.kenshi.wiki`) from a single compiled mod:
+
+![Border Zone painted as Swamp](examples/trial_1_border_zone_to_swamp.png)
+
+![Okran's Pride painted as Gut](examples/trial_2_okrans_pride_to_gut.png)
+
+![Great Desert painted as an Okran's Pride oasis](examples/trial_3_great_desert_to_oasis.png)
+
+![Three-biome smooth border blend](examples/trial_4_three_biome_blend.png)
 
 ## What it does
 

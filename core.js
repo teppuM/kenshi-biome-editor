@@ -696,6 +696,7 @@
     const target = `$(modroot "${safeName}")/newland/land/blendinfo.dat`;
     const obj = {
       FileRebinds: {
+        './data/newland//land/blendinfo.dat': target,
         'data\\newland/land\\blendinfo.dat': target,
         './data/newland/land/blendinfo.dat': target,
         'data/newland/land/blendinfo.dat': target

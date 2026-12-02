@@ -126,8 +126,18 @@
       const want = (type === RECORD_TYPE_BIOMES || type === RECORD_TYPE_BIOME_GROUP);
 
       // 1. Bools (1 byte each)
+      let removed = false;
       const boolCount = readInt32();
-      for (let k = 0; k < boolCount; k++) { skipString(); pos += 1; }
+      for (let k = 0; k < boolCount; k++) {
+        if (want) {
+          const key = readString();
+          const val = bytes[pos++] !== 0;
+          if (key === 'REMOVED' && val) removed = true;
+        } else {
+          skipString();
+          pos += 1;
+        }
+      }
 
       // 2. Floats (4 bytes each)
       const floatCount = readInt32();
@@ -188,16 +198,16 @@
         for (let s = 0; s < stateCount; s++) skipString();
       }
 
-      if (want && indexColor !== null) {
+      if (want && (indexColor !== null || removed)) {
         const entry = {
           id,
           name: name || stringId,
           stringId,
-          color: indexColor,
-          hex: rgbToHex(indexColor),
-          groundColor: groundColor !== null ? groundColor : indexColor,
+          color: indexColor !== null ? indexColor : 0,
+          hex: rgbToHex(indexColor !== null ? indexColor : 0),
+          groundColor: groundColor !== null ? groundColor : (indexColor !== null ? indexColor : 0),
           foliageLayers: foliageCount,
-          deleted: (flags & 0x20000000) !== 0
+          deleted: removed
         };
         if (type === RECORD_TYPE_BIOMES) biomes.push(entry);
         else biomeGroups.push(entry);
@@ -296,6 +306,7 @@
           }
         }
         const ci = cz * CELLS + cx;
+        counts.delete(0);
         cellColorMaps[ci] = counts;
         const distinct = counts.size;
         cellCounts[ci] = distinct;
@@ -466,24 +477,31 @@
                   const nc = pixelColors[ny * MAP_SIZE + nx];
                   const ns = colorToSlot.get(nc);
                   if (ns !== undefined) {
-                    // Weight center pixel strongly so it always stays dominant
-                    const w = (dx === 0 && dz === 0) ? (featherRadius === 1 ? 10 : 20) : 1;
+                    // Weight center pixel strongly so it always stays dominant (10 > 8 for r=1, 26 > 24 for r=2)
+                    const w = (dx === 0 && dz === 0) ? (featherRadius === 1 ? 10 : 26) : 1;
                     acc[ns] += w;
                     total += w;
                   }
                 }
               }
-              const wByte = [0, 0, 0, 0, 0];
-              let sum = 0;
-              for (let s = 0; s < 5; s++) {
-                wByte[s] = Math.floor((acc[s] * 255) / total);
-                sum += wByte[s];
+              if (total === 0) {
+                blendMapRgba[o] = centerSlot === 0 ? 255 : 0;
+                blendMapRgba[o + 1] = centerSlot === 1 ? 255 : 0;
+                blendMapRgba[o + 2] = centerSlot === 2 ? 255 : 0;
+                blendMapRgba[o + 3] = centerSlot === 3 ? 255 : 0;
+              } else {
+                const wByte = [0, 0, 0, 0, 0];
+                let sum = 0;
+                for (let s = 0; s < 5; s++) {
+                  wByte[s] = Math.floor((acc[s] * 255) / total);
+                  sum += wByte[s];
+                }
+                wByte[centerSlot] += (255 - sum);
+                blendMapRgba[o] = wByte[0];
+                blendMapRgba[o + 1] = wByte[1];
+                blendMapRgba[o + 2] = wByte[2];
+                blendMapRgba[o + 3] = wByte[3];
               }
-              wByte[centerSlot] += (255 - sum);
-              blendMapRgba[o] = wByte[0];
-              blendMapRgba[o + 1] = wByte[1];
-              blendMapRgba[o + 2] = wByte[2];
-              blendMapRgba[o + 3] = wByte[3];
             }
           }
         }
@@ -789,6 +807,58 @@
     return out;
   }
 
+  // --- Non-premultiplied RGBA PNG encoder (uses CompressionStream('deflate'), bypasses canvas) ---
+
+  async function encodePngRgba(rgba, width, height) {
+    const stride = width * 4;
+    const raw = new Uint8Array(height * (stride + 1));
+    for (let y = 0; y < height; y++) {
+      const rowOut = y * (stride + 1);
+      const rowIn = y * stride;
+      raw[rowOut] = 1; // Sub filter
+      for (let x = 0; x < stride; x++) {
+        const a = x >= 4 ? rgba[rowIn + x - 4] : 0;
+        raw[rowOut + 1 + x] = (rgba[rowIn + x] - a) & 0xFF;
+      }
+    }
+
+    const cs = new CompressionStream('deflate');
+    const writer = cs.writable.getWriter();
+    writer.write(raw);
+    writer.close();
+    const idat = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+
+    function makeChunk(type, data) {
+      const out = new Uint8Array(12 + data.length);
+      const v = new DataView(out.buffer);
+      v.setUint32(0, data.length, false);
+      out[4] = type.charCodeAt(0); out[5] = type.charCodeAt(1);
+      out[6] = type.charCodeAt(2); out[7] = type.charCodeAt(3);
+      out.set(data, 8);
+      v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)), false);
+      return out;
+    }
+
+    const ihdr = new Uint8Array(13);
+    const iv = new DataView(ihdr.buffer);
+    iv.setUint32(0, width, false);
+    iv.setUint32(4, height, false);
+    ihdr[8] = 8; // 8-bit
+    ihdr[9] = 6; // RGBA
+
+    const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const c1 = makeChunk('IHDR', ihdr);
+    const c2 = makeChunk('IDAT', idat);
+    const c3 = makeChunk('IEND', new Uint8Array(0));
+    const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
+    let p = 0;
+    png.set(sig, p); p += sig.length;
+    png.set(c1, p); p += c1.length;
+    png.set(c2, p); p += c2.length;
+    png.set(c3, p);
+    return png;
+  }
+
   return {
     CELLS,
     RESOLUTION,
@@ -807,6 +877,7 @@
     compileBiomeMap,
     parseTga,
     encodeTga24,
+    encodePngRgba,
     buildReKenshiJson,
     buildZip
   };

@@ -683,12 +683,17 @@
 
   // --- Image Decoding Helpers ---
 
-  function decodeImageBlob(blob) {
+  async function decodeImageBlob(blob) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        return await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      } catch {}
+    }
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(blob);
       const img = new Image();
       img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = (e) => { URL.revokeObjectURL(url); reject(new Error('Failed to decode image.')); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Failed to decode image.')); };
       img.src = url;
     });
   }
@@ -714,6 +719,7 @@
 
   function runAnalysis() {
     if (!state.biomeRgba) return;
+    state.hoveredCell = -1;
     const known = state.biomeByColor.size > 0 ? state.biomeByColor : null;
     state.analysis = Core.analyzeBiomeMap(state.biomeRgba, 1024, 1024, known);
     const over = state.analysis.overcrowdedCells.length;
@@ -1185,16 +1191,8 @@
 
   // --- Export (ZIP & Direct Mod Folder) ---
 
-  function canvasToPngBytes(rgba, width, height) {
-    return new Promise((resolve, reject) => {
-      const c = document.createElement('canvas');
-      c.width = width; c.height = height;
-      c.getContext('2d').putImageData(new ImageData(rgba, width, height), 0, 0);
-      c.toBlob(async (blob) => {
-        if (!blob) return reject(new Error('PNG encoding failed.'));
-        resolve(new Uint8Array(await blob.arrayBuffer()));
-      }, 'image/png');
-    });
+  async function encodeRawPngBytes(rgba, width, height) {
+    return Core.encodePngRgba(rgba, width, height);
   }
 
   async function buildExportPackage() {
@@ -1210,8 +1208,8 @@
       preserveSlotOrderFrom: state.vanillaBlendInfo
     });
 
-    const biomePngBytes = await canvasToPngBytes(compiled.biomeMapRgba, 1024, 1024);
-    const blendPngBytes = await canvasToPngBytes(compiled.blendMapRgba, 1024, 1024);
+    const biomePngBytes = await encodeRawPngBytes(compiled.biomeMapRgba, 1024, 1024);
+    const blendPngBytes = await encodeRawPngBytes(compiled.blendMapRgba, 1024, 1024);
     const rkJsonStr = Core.buildReKenshiJson(modName);
     const enc = new TextEncoder();
 
@@ -1262,9 +1260,9 @@
   document.getElementById('btnExportDir').addEventListener('click', async () => {
     try {
       const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-      // Auto-sync mod name with the picked directory name if user kept default
+      // Always sync mod name with the picked directory name so RE_Kenshi.json $(modroot "...") matches
       const nameInput = document.getElementById('modNameInput');
-      if (nameInput.value.trim() === 'MyBiomeMod' && dirHandle.name) {
+      if (dirHandle.name) {
         nameInput.value = dirHandle.name;
       }
       const { modName, files, compiled } = await buildExportPackage();
@@ -1405,16 +1403,28 @@
     renderCanvas();
   }, { passive: false });
 
-  // Drag & drop PNG/TGA onto canvas
-  canvasWrap.addEventListener('dragover', (e) => { e.preventDefault(); });
-  canvasWrap.addEventListener('drop', async (e) => {
+  // Drag & drop PNG/TGA anywhere on the page (prevents browser navigation losing edits)
+  window.addEventListener('dragover', (e) => { e.preventDefault(); });
+  window.addEventListener('drop', async (e) => {
     e.preventDefault();
     const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (f) await importSingleMapFile(f);
   });
 
+  window.addEventListener('beforeunload', (e) => {
+    if (state.undoBiomes.length > 0 || state.undoAreas.length > 0) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
   window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const modalOpen = document.getElementById('guideModal').classList.contains('open')
+      || document.getElementById('feedbackModal').classList.contains('open');
+    if (modalOpen) return;
+    const t = e.target;
+    const tag = t && t.tagName;
+    if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(t.type))) return;
     if (e.code === 'Space') { state.spaceDown = true; canvasWrap.style.cursor = 'grab'; e.preventDefault(); }
     else if (e.key === 'b' || e.key === 'B') setTool('brush');
     else if (e.key === 'g' || e.key === 'G') setTool('fill');
@@ -1679,7 +1689,6 @@
         `- Active tab: ${state.mode}`,
         `- Loaded biomes / regions: ${state.biomes.length} / ${state.biomeGroups.length}`,
         `- Map loaded: ${state.biomeRgba ? 'yes' : 'no'} (overcrowded cells: ${over}, unknown colors: ${unk})`,
-        `- Last status: ${statusMsg.textContent}`,
         `- Recent errors: ${recentErrors.length ? recentErrors.join(' | ') : 'none'}`
       );
     }

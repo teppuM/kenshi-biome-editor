@@ -166,6 +166,79 @@
   }
   footer .status-msg { color: var(--text); }
   .hidden-input { display: none; }
+
+  /* Interactive Guide Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(6, 9, 14, 0.78);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 720px; max-height: 88vh;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px; background: var(--panel-alt);
+  }
+  .modal-head h2 { margin: 0; font-size: 16px; flex: 1; }
+  .guide-steps-bar {
+    display: flex; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border);
+    background: var(--bg); flex-wrap: wrap;
+  }
+  .guide-pill {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer;
+  }
+  .guide-pill.active { background: var(--accent); color: #0b1119; border-color: var(--accent); font-weight: 600; }
+  .modal-body {
+    padding: 18px 20px; overflow-y: auto; line-height: 1.55; flex: 1;
+  }
+  .guide-page { display: none; }
+  .guide-page.active { display: block; }
+  .guide-page h3 { margin: 0 0 8px 0; font-size: 15px; color: var(--text); }
+  .guide-page p { margin: 0 0 11px 0; color: #c7d1de; }
+  .guide-page ol, .guide-page ul { margin: 0 0 12px 0; padding-left: 20px; color: #c7d1de; }
+  .guide-page li { margin-bottom: 6px; }
+  .compare-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0;
+  }
+  .info-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+  }
+  .info-box h4 { margin: 0 0 6px 0; font-size: 13px; color: var(--accent); }
+  .info-box p { margin: 0; font-size: 12px; }
+  .demo-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; margin: 12px 0;
+  }
+  .demo-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px 0; }
+  .demo-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 9px; font-size: 12px; cursor: pointer; color: var(--text);
+  }
+  .demo-chip.on { border-color: var(--accent); background: #243447; }
+  .demo-cell-preview {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    border-radius: 6px; border: 2px solid var(--ok); background: rgba(63,185,80,0.08);
+  }
+  .demo-cell-preview.warn { border-color: var(--warn); background: rgba(210,153,34,0.12); }
+  .demo-cell-preview.err { border-color: var(--err); background: rgba(248,81,73,0.15); }
+  .color-gen-row {
+    display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap;
+  }
+  .color-gen-swatch {
+    width: 44px; height: 44px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.3);
+    flex-shrink: 0;
+  }
+  .modal-foot {
+    padding: 12px 18px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; background: var(--panel-alt);
+  }
 </style>
 </head>
 <body>
@@ -176,6 +249,7 @@
       <button class="tab active" id="tabBiomes" title="Edit biomemap.png (foliage and ground textures)">Biome Map (Foliage)</button>
       <button class="tab" id="tabAreas" title="Edit areasmap.tga (weather regions, zone names, and squads)">Region Map (Weather)</button>
     </div>
+    <button id="btnOpenGuide" title="Open the plain-English interactive walkthrough">Interactive Guide</button>
     <div class="spacer"></div>
     <button id="btnOpenKenshi" class="primary" title="Select your Kenshi game folder to load all base biomes and maps automatically">Open Kenshi Folder</button>
     <button id="btnAddMods" title="Load extra .mod files to add custom biomes or regions to the palette">Add Mod Files</button>
@@ -236,6 +310,7 @@
           <div class="empty-actions">
             <button id="btnOpenKenshiEmpty" class="primary">Open Kenshi Folder</button>
             <button id="btnImportMapEmpty">Import biomemap.png Only</button>
+            <button id="btnOpenGuideEmpty">New to this? Open Interactive Guide</button>
           </div>
         </div>
       </div>
@@ -304,6 +379,127 @@
     <span class="spacer"></span>
     <span>Wheel: Zoom | Right-drag or Space+drag: Pan | Alt+click: Pick | Ctrl+Z/Y: Undo/Redo</span>
   </footer>
+</div>
+
+<div class="modal-backdrop" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="guideTitle">Interactive Guide: How Kenshi Biome Editing Works</h2>
+      <button id="btnCloseGuide">Close</button>
+    </div>
+    <div class="guide-steps-bar" id="guideStepsBar">
+      <button class="guide-pill active" data-step="0">1. The Two Maps</button>
+      <button class="guide-pill" data-step="1">2. The 5-Biome Rule</button>
+      <button class="guide-pill" data-step="2">3. Paint &amp; Export</button>
+      <button class="guide-pill" data-step="3">4. Custom Biomes</button>
+      <button class="guide-pill" data-step="4">5. Install &amp; Test</button>
+    </div>
+    <div class="modal-body">
+      <div class="guide-page active" data-page="0">
+        <h3>Kenshi uses two separate color maps</h3>
+        <p>
+          Think of Kenshi's world like a coloring book where each solid color tells the game which rule set to use at that spot. The biggest surprise for newcomers is that Kenshi splits the world into two different maps:
+        </p>
+        <div class="compare-grid">
+          <div class="info-box">
+            <h4>Biome Map (biomemap.png)</h4>
+            <p>Controls what the ground looks like (sand, mud, grass, rock) and what foliage grows there (trees, bushes, ferns, boulders). Each color matches one <code>BIOMES</code> record in the Forgotten Construction Set.</p>
+          </div>
+          <div class="info-box">
+            <h4>Region Map (areasmap.tga)</h4>
+            <p>Controls what the area is named on the world map, what weather happens (acid rain, dust storms), and which roaming squads spawn there. Each color matches one <code>BIOME_GROUP</code> record.</p>
+          </div>
+        </div>
+        <p>
+          In plain terms: if you paint <code>Swamp</code> on the Biome Map, you get swamp mud, mangrove trees, and ferns. If you also want swamp rain, the "Swamp" zone name, and Blood Spiders, switch to the <code>Region Map (Weather)</code> tab and paint it there too.
+        </p>
+      </div>
+
+      <div class="guide-page" data-page="1">
+        <h3>Why you cannot just edit biomemap.png by itself</h3>
+        <p>
+          When Kenshi spawns trees or blends ground textures, it does not scan the whole map at once. It chops the world into a 32-by-32 grid of cells (each cell is 2-by-2 map zones), and each cell has a strict limit of <strong>at most 5 different biomes</strong>.
+        </p>
+        <p>
+          Those cell lists live inside a binary file called <code>blendinfo.dat</code>, and the smooth transitions between them live in <code>blendMap.png</code>. If you paint a new biome into a cell without updating <code>blendinfo.dat</code>, the game ignores your new foliage. This editor compiles both files for you automatically on export.
+        </p>
+        <div class="demo-box">
+          <div class="panel-title">Try it: click biomes to add or remove them from one sample cell</div>
+          <div class="demo-swatches" id="demoSwatches"></div>
+          <div class="demo-cell-preview" id="demoCellPreview">
+            <span class="badge ok" id="demoCellBadge">3 / 5 biomes</span>
+            <span id="demoCellText" style="font-size:12px;">Safe! Kenshi can render and spawn foliage for all 3 biomes in this cell.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="guide-page" data-page="2">
+        <h3>How to paint an existing biome onto a new area</h3>
+        <ol>
+          <li>Click <code>Open Kenshi Folder</code> in the top bar and pick your main Kenshi folder (the one that contains <code>data</code>). The editor reads all 75 base-game biome names and colors automatically.</li>
+          <li>Use the search box on the left to pick any biome (for example, <code>Swamp</code> or <code>Green</code>).</li>
+          <li>Slide the <code>Terrain</code> slider up to see coastlines and mountains underneath, then paint with <code>Brush</code> or <code>Fill</code>. Hold right-click (or Space + drag) to pan and scroll the mouse wheel to zoom.</li>
+          <li>Check the right panel: if any cell turns red (more than 5 biomes), either paint out one of the extra biomes in that square or tick <code>Auto-fix cells over 5 biomes on export</code>.</li>
+          <li>Type your mod's folder name on the right and click <code>Export Mod ZIP</code> (or <code>Save Directly to Mod Folder</code> if using the hosted web version in Chrome or Edge).</li>
+        </ol>
+        <p>
+          Prefer painting in Photoshop, Krita, or GIMP? Turn off anti-aliasing (use hard-edged pencil strokes so edges stay exact solid colors), then drag your 1024-by-1024 <code>biomemap.png</code> onto the canvas here to validate and compile it in one click.
+        </p>
+      </div>
+
+      <div class="guide-page" data-page="3">
+        <h3>How to make a brand-new custom biome</h3>
+        <p>
+          Yes, you can make completely new biomes with your own mix of trees, grass, and ground textures. You define the biome in the Forgotten Construction Set, and then paint where it appears in this editor:
+        </p>
+        <ol>
+          <li>Generate an unused color below so your new biome will not clash with any existing Kenshi biome.</li>
+          <li>Open the Forgotten Construction Set, create (or open) your mod (for example <code>MyBiomeMod.mod</code>), go to <code>Biomes &rarr; Biomes</code>, right-click a biome close to what you want, and choose <code>Duplicate Item</code>.</li>
+          <li>Rename the copy, set its <code>index</code> color to the exact Red, Green, and Blue numbers below, swap its ground textures or <code>foliage</code> layers however you like, and save your mod.</li>
+          <li>Back in this editor, click <code>Add Mod Files</code> and pick your <code>.mod</code> file. Your custom biome immediately appears in the left palette by name — paint it anywhere on the map and export.</li>
+        </ol>
+        <div class="demo-box">
+          <div class="panel-title">Unused Biome Color Generator</div>
+          <div class="color-gen-row">
+            <div class="color-gen-swatch" id="genSwatch"></div>
+            <div style="flex:1;min-width:180px;">
+              <div style="font-family:monospace;font-size:13px;" id="genHex">#000000</div>
+              <div style="font-size:12px;color:var(--muted);" id="genRgb">FCS index color: R 0, G 0, B 0</div>
+            </div>
+            <button id="btnGenColor">Pick Another Color</button>
+            <button id="btnAddGenColor" class="primary">Add to Palette Now</button>
+          </div>
+          <div class="note" id="genNote" style="margin-top:6px;">
+            Checked against all currently loaded biomes so it never collides with an existing color.
+          </div>
+        </div>
+      </div>
+
+      <div class="guide-page" data-page="4">
+        <h3>Installing and testing your finished mod</h3>
+        <ol>
+          <li>Extract your exported archive into <code>Kenshi/mods/</code> so the folder name matches the mod name you typed (for example <code>Kenshi/mods/MyBiomeMod/</code>).</li>
+          <li>Make sure there is a <code>.mod</code> file with the exact same name inside that folder (for example <code>MyBiomeMod.mod</code>). If you did not create custom biomes in the Forgotten Construction Set, just create an empty mod of that name in the Forgotten Construction Set and save it.</li>
+          <li>Enable the mod in your launcher:
+            <ul>
+              <li>In <code>MeitouClient</code>, it works right away with no extra software.</li>
+              <li>In original Kenshi, make sure <code>RE_Kenshi</code> is installed so the exported <code>RE_Kenshi.json</code> automatically loads your new <code>blendinfo.dat</code>.</li>
+            </ul>
+          </li>
+        </ol>
+        <p>
+          Your base Kenshi install is never modified. If you turn your mod off in the launcher, the vanilla map and foliage come right back.
+        </p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="btnGuidePrev">Previous</button>
+      <span class="spacer"></span>
+      <span class="note" id="guideStepCounter">Step 1 of 5</span>
+      <span class="spacer"></span>
+      <button id="btnGuideNext" class="primary">Next Step</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1209,6 +1405,126 @@
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
   updateExportButtons();
+
+  // --- Interactive Guide Modal, 5-Biome Cell Demo, and Unused Color Generator ---
+  const guideModal = document.getElementById('guideModal');
+  const guidePills = Array.from(document.querySelectorAll('.guide-pill'));
+  const guidePages = Array.from(document.querySelectorAll('.guide-page'));
+  let guideStep = 0;
+
+  function setGuideStep(idx) {
+    guideStep = Math.max(0, Math.min(guidePages.length - 1, idx));
+    guidePills.forEach((p, i) => p.classList.toggle('active', i === guideStep));
+    guidePages.forEach((p, i) => p.classList.toggle('active', i === guideStep));
+    document.getElementById('guideStepCounter').textContent = `Step ${guideStep + 1} of ${guidePages.length}`;
+    document.getElementById('btnGuidePrev').disabled = guideStep === 0;
+    document.getElementById('btnGuideNext').textContent = guideStep === guidePages.length - 1 ? 'Done' : 'Next Step';
+  }
+
+  function openGuide(step) {
+    setGuideStep(typeof step === 'number' ? step : 0);
+    generateUnusedColor();
+    guideModal.classList.add('open');
+  }
+
+  function closeGuide() { guideModal.classList.remove('open'); }
+
+  document.getElementById('btnOpenGuide').addEventListener('click', () => openGuide(0));
+  document.getElementById('btnOpenGuideEmpty').addEventListener('click', () => openGuide(0));
+  document.getElementById('btnCloseGuide').addEventListener('click', closeGuide);
+  guideModal.addEventListener('click', (e) => { if (e.target === guideModal) closeGuide(); });
+  guidePills.forEach(p => p.addEventListener('click', () => setGuideStep(parseInt(p.dataset.step, 10))));
+  document.getElementById('btnGuidePrev').addEventListener('click', () => setGuideStep(guideStep - 1));
+  document.getElementById('btnGuideNext').addEventListener('click', () => {
+    if (guideStep >= guidePages.length - 1) closeGuide();
+    else setGuideStep(guideStep + 1);
+  });
+
+  // Step 2: Interactive 5-biome cell demo
+  const demoBiomes = [
+    { name: 'Border Zone', hex: '#D2A679', on: true },
+    { name: 'Swamp', hex: '#FF8080', on: true },
+    { name: 'Green', hex: '#4CAF50', on: true },
+    { name: 'Ashlands', hex: '#640064', on: false },
+    { name: 'Canyonlands', hex: '#FF0000', on: false },
+    { name: 'Floodlands', hex: '#3FA7D6', on: false },
+    { name: 'Vain', hex: '#C85A32', on: false }
+  ];
+
+  function renderDemoCell() {
+    const wrap = document.getElementById('demoSwatches');
+    wrap.innerHTML = '';
+    let activeCount = 0;
+    for (const db of demoBiomes) {
+      if (db.on) activeCount++;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'demo-chip' + (db.on ? ' on' : '');
+      btn.innerHTML = `<span class="swatch-box" style="width:12px;height:12px;background:${db.hex}"></span><span>${db.name}</span>`;
+      btn.addEventListener('click', () => { db.on = !db.on; renderDemoCell(); });
+      wrap.appendChild(btn);
+    }
+    const prev = document.getElementById('demoCellPreview');
+    const badge = document.getElementById('demoCellBadge');
+    const text = document.getElementById('demoCellText');
+    prev.className = 'demo-cell-preview' + (activeCount > 5 ? ' err' : (activeCount === 5 ? ' warn' : ''));
+    badge.className = 'badge ' + (activeCount > 5 ? 'err' : (activeCount === 5 ? 'warn' : 'ok'));
+    badge.textContent = `${activeCount} / 5 biomes`;
+    if (activeCount === 0) {
+      text.textContent = 'Empty cell — click biomes above to test how the 5-biome limit works.';
+    } else if (activeCount < 5) {
+      text.textContent = `Safe! Kenshi can render and spawn foliage for all ${activeCount} biome(s) in this cell.`;
+    } else if (activeCount === 5) {
+      text.textContent = 'Full (5/5). This cell shows amber on the grid — adding one more biome will break the limit.';
+    } else {
+      text.textContent = `Over limit (${activeCount}/5)! This cell turns red on the grid. Remove a biome or enable Auto-fix on export.`;
+    }
+  }
+  renderDemoCell();
+
+  // Step 4: Guaranteed unused biome color generator
+  let currentGenColor = 0x3A9D8F;
+  function generateUnusedColor() {
+    const used = new Set();
+    for (const b of state.biomes) used.add(b.color);
+    for (const g of state.biomeGroups) used.add(g.color);
+    for (let tries = 0; tries < 500; tries++) {
+      // Pick distinct, vivid, easy-to-see colors away from pure black/white
+      const r = 32 + Math.floor(Math.random() * 192);
+      const g = 32 + Math.floor(Math.random() * 192);
+      const b = 32 + Math.floor(Math.random() * 192);
+      const c = (r << 16) | (g << 8) | b;
+      if (!used.has(c)) { currentGenColor = c; break; }
+    }
+    const r = (currentGenColor >> 16) & 0xFF;
+    const g = (currentGenColor >> 8) & 0xFF;
+    const b = currentGenColor & 0xFF;
+    const hex = Core.rgbToHex(currentGenColor);
+    document.getElementById('genSwatch').style.background = hex;
+    document.getElementById('genHex').textContent = hex;
+    document.getElementById('genRgb').textContent = `FCS index color: R ${r}, G ${g}, B ${b}`;
+    document.getElementById('genNote').textContent = state.biomes.length > 0
+      ? `Checked against all ${state.biomes.length} loaded biomes and ${state.biomeGroups.length} regions — no collision.`
+      : 'Load your Kenshi folder first if you want this checked against all 75 base-game biomes.';
+  }
+
+  document.getElementById('btnGenColor').addEventListener('click', generateUnusedColor);
+  document.getElementById('btnAddGenColor').addEventListener('click', () => {
+    const hex = Core.rgbToHex(currentGenColor);
+    const customName = `Custom Biome (${hex})`;
+    if (!state.biomeByColor.has(currentGenColor)) {
+      const entry = { id: 0, name: customName, stringId: customName, color: currentGenColor, hex, groundColor: currentGenColor, foliageLayers: 0 };
+      state.biomes.unshift(entry);
+      state.biomeByColor.set(currentGenColor, entry);
+    }
+    switchMode('biomes');
+    setActiveSelectedColor(currentGenColor);
+    if (state.biomeRgba) runAnalysis();
+    closeGuide();
+    setStatus(`Added ${customName} to palette. Match its RGB values in your mod's BIOMES record.`);
+  });
+
+  if (window.location.hash === '#guide') openGuide(0);
 })();
 </script>
 </body>

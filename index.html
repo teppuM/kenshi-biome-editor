@@ -250,6 +250,7 @@
       <button class="tab" id="tabAreas" title="Edit areasmap.tga (weather regions, zone names, and squads)">Region Map (Weather)</button>
     </div>
     <button id="btnOpenGuide" title="Open the plain-English interactive walkthrough">Interactive Guide</button>
+    <button id="btnOpenFeedback" title="Report a bug or send feedback to the GitHub issue tracker">Report Bug / Feedback</button>
     <div class="spacer"></div>
     <button id="btnOpenKenshi" class="primary" title="Select your Kenshi game folder to load all base biomes and maps automatically">Open Kenshi Folder</button>
     <button id="btnAddMods" title="Load extra .mod files to add custom biomes or regions to the palette">Add Mod Files</button>
@@ -498,6 +499,55 @@
       <span class="note" id="guideStepCounter">Step 1 of 5</span>
       <span class="spacer"></span>
       <button id="btnGuideNext" class="primary">Next Step</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+  <div class="modal-card" style="max-width:560px;">
+    <div class="modal-head">
+      <h2 id="feedbackTitle">Report a Bug or Send Feedback</h2>
+      <button id="btnCloseFeedback">Close</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <div style="display:grid;grid-template-columns:160px 1fr;gap:8px;">
+        <div>
+          <label class="note" for="fbKind">Type</label>
+          <select id="fbKind">
+            <option value="bug">Bug report</option>
+            <option value="feedback">Feedback / idea</option>
+          </select>
+        </div>
+        <div>
+          <label class="note" for="fbSummary">Short summary</label>
+          <input type="text" id="fbSummary" placeholder="Example: Cell grid stayed red after undo">
+        </div>
+      </div>
+      <div>
+        <label class="note" for="fbDetails">What happened or what would you like to see?</label>
+        <textarea id="fbDetails" rows="4" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:7px 8px;font-family:inherit;font-size:12px;resize:vertical;" placeholder="Steps to reproduce or your suggestion..."></textarea>
+      </div>
+      <div class="demo-box" style="margin:0;">
+        <div class="panel-title">Optional Screenshot (Current Map View)</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap;">
+          <img id="fbShotPreview" alt="Map preview" style="width:96px;height:60px;object-fit:contain;background:#0b0e13;border:1px solid var(--border);border-radius:4px;display:none;">
+          <div style="display:flex;flex-direction:column;gap:5px;flex:1;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btnFbCopyShot">Copy Screenshot to Clipboard</button>
+              <button id="btnFbSaveShot">Save Screenshot PNG</button>
+            </div>
+            <span class="note" id="fbShotStatus">Click to capture the current map view, then press Ctrl+V (or drag the PNG) into the GitHub issue box.</span>
+          </div>
+        </div>
+      </div>
+      <label class="inline" style="color:var(--text);">
+        <input type="checkbox" id="fbIncludeDiag" checked> Include anonymous editor diagnostics (mode, biome count, validation counts, recent errors; no file paths)
+      </label>
+    </div>
+    <div class="modal-foot">
+      <span class="note">Opens a pre-filled issue on GitHub (requires a GitHub account to submit).</span>
+      <span class="spacer"></span>
+      <button id="btnFbSubmit" class="primary">Open GitHub Issue</button>
     </div>
   </div>
 </div>
@@ -2337,6 +2387,116 @@
   });
 
   if (window.location.hash === '#guide') openGuide(0);
+
+  // --- Bug Report / Feedback Modal (pre-filled GitHub Issue + Canvas Screenshot) ---
+  const REPO_ISSUES_NEW = 'https://github.com/teppuM/kenshi-biome-editor/issues/new';
+  const recentErrors = [];
+  window.addEventListener('error', (e) => {
+    recentErrors.push(`${e.message || 'Error'} (line ${e.lineno || 0})`);
+    if (recentErrors.length > 5) recentErrors.shift();
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    recentErrors.push(`Promise rejection: ${e.reason && e.reason.message ? e.reason.message : String(e.reason)}`);
+    if (recentErrors.length > 5) recentErrors.shift();
+  });
+
+  const feedbackModal = document.getElementById('feedbackModal');
+  const fbShotPreview = document.getElementById('fbShotPreview');
+  const fbShotStatus = document.getElementById('fbShotStatus');
+  let capturedShotBlob = null;
+  let capturedShotUrl = null;
+  let shotCopied = false;
+
+  function captureMapCanvasBlob() {
+    return new Promise((resolve) => {
+      mainCanvas.toBlob((blob) => resolve(blob || null), 'image/png');
+    });
+  }
+
+  async function refreshFeedbackPreview() {
+    shotCopied = false;
+    capturedShotBlob = await captureMapCanvasBlob();
+    if (capturedShotUrl) { URL.revokeObjectURL(capturedShotUrl); capturedShotUrl = null; }
+    if (capturedShotBlob) {
+      capturedShotUrl = URL.createObjectURL(capturedShotBlob);
+      fbShotPreview.src = capturedShotUrl;
+      fbShotPreview.style.display = 'block';
+    } else {
+      fbShotPreview.style.display = 'none';
+    }
+    fbShotStatus.textContent = 'Click to copy the current map view, then press Ctrl+V (or drag the PNG) into the GitHub issue box.';
+  }
+
+  function openFeedback() {
+    feedbackModal.classList.add('open');
+    refreshFeedbackPreview();
+  }
+  function closeFeedback() { feedbackModal.classList.remove('open'); }
+
+  document.getElementById('btnOpenFeedback').addEventListener('click', openFeedback);
+  document.getElementById('btnCloseFeedback').addEventListener('click', closeFeedback);
+  feedbackModal.addEventListener('click', (e) => { if (e.target === feedbackModal) closeFeedback(); });
+
+  document.getElementById('btnFbCopyShot').addEventListener('click', async () => {
+    if (!capturedShotBlob) capturedShotBlob = await captureMapCanvasBlob();
+    if (!capturedShotBlob) { fbShotStatus.textContent = 'Nothing on the canvas to capture yet.'; return; }
+    if (navigator.clipboard && typeof window.ClipboardItem === 'function') {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': capturedShotBlob })]);
+        shotCopied = true;
+        fbShotStatus.textContent = 'Screenshot copied! Click Open GitHub Issue and press Ctrl+V in the description box.';
+        return;
+      } catch (err) {
+        fbShotStatus.textContent = 'Clipboard blocked by browser — use Save Screenshot PNG and drag it onto GitHub instead.';
+        return;
+      }
+    }
+    fbShotStatus.textContent = 'Clipboard image copy is not supported in this browser — use Save Screenshot PNG instead.';
+  });
+
+  document.getElementById('btnFbSaveShot').addEventListener('click', async () => {
+    if (!capturedShotBlob) capturedShotBlob = await captureMapCanvasBlob();
+    if (!capturedShotBlob) { fbShotStatus.textContent = 'Nothing on the canvas to capture yet.'; return; }
+    const url = URL.createObjectURL(capturedShotBlob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'kenshi-biome-editor-screenshot.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    fbShotStatus.textContent = 'Saved kenshi-biome-editor-screenshot.png — drag and drop it into the GitHub issue box.';
+  });
+
+  document.getElementById('btnFbSubmit').addEventListener('click', () => {
+    const kind = document.getElementById('fbKind').value;
+    const rawTitle = document.getElementById('fbSummary').value.trim();
+    const prefix = kind === 'bug' ? '[Bug] ' : '[Feedback] ';
+    const title = rawTitle ? (prefix + rawTitle) : (kind === 'bug' ? '[Bug] ' : '[Feedback] ');
+    const details = document.getElementById('fbDetails').value.trim();
+    const includeDiag = document.getElementById('fbIncludeDiag').checked;
+
+    const lines = [];
+    lines.push(details || (kind === 'bug' ? 'Describe what happened and how to reproduce it:' : 'Describe your suggestion or feedback:'));
+    if (shotCopied) {
+      lines.push('', '<!-- Paste your copied screenshot here with Ctrl+V -->');
+    }
+    if (includeDiag) {
+      const over = state.analysis ? state.analysis.overcrowdedCells.length : 'n/a';
+      const unk = state.analysis ? state.analysis.unknownColors.length : 'n/a';
+      lines.push(
+        '',
+        '---',
+        '**Editor diagnostics**',
+        `- Active tab: ${state.mode}`,
+        `- Loaded biomes / regions: ${state.biomes.length} / ${state.biomeGroups.length}`,
+        `- Map loaded: ${state.biomeRgba ? 'yes' : 'no'} (overcrowded cells: ${over}, unknown colors: ${unk})`,
+        `- Last status: ${statusMsg.textContent}`,
+        `- Recent errors: ${recentErrors.length ? recentErrors.join(' | ') : 'none'}`
+      );
+    }
+
+    const params = new URLSearchParams({ title, body: lines.join('\n') });
+    window.open(`${REPO_ISSUES_NEW}?${params.toString()}`, '_blank', 'noopener');
+    closeFeedback();
+  });
 })();
 </script>
 </body>

@@ -18,7 +18,7 @@ Everything runs locally inside your browser - none of your game files are upload
 
 ## Examples
 
-Each pair below was captured at the exact same world coordinates, camera angle, and 11:00 in-game time in MeitouClient (`https://meitou.kenshi.wiki`) from a single compiled mod:
+The four before-and-after pairs below were captured at the exact same world coordinates, camera angle, and 11:00 in-game time in MeitouClient 0.24.3 (`https://meitou.kenshi.wiki`) from a single compiled mod:
 
 ![Border Zone painted as Swamp](examples/trial_1_border_zone_to_swamp.png)
 
@@ -27,6 +27,10 @@ Each pair below was captured at the exact same world coordinates, camera angle, 
 ![Great Desert painted as an Okran's Pride oasis](examples/trial_3_great_desert_to_oasis.png)
 
 ![Three-biome smooth border blend](examples/trial_4_three_biome_blend.png)
+
+Original Kenshi 1.0.65 with RE_Kenshi 0.3.5 (The Hub painted as Swamp using the exact files exported by the editor):
+
+![The Hub painted as Swamp in original Kenshi 1.0.65 with RE_Kenshi 0.3.5](examples/trial_5_original_kenshi_rekenshi.png)
 
 ## What it does
 

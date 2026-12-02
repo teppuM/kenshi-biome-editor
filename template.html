@@ -457,7 +457,7 @@
           <li>Generate an unused color below so your new biome will not clash with any existing Kenshi biome.</li>
           <li>Open the Forgotten Construction Set, create (or open) your mod (for example <code>MyBiomeMod.mod</code>), go to <code>Biomes &rarr; Biomes</code>, right-click a biome close to what you want, and choose <code>Duplicate Item</code>.</li>
           <li>Rename the copy, set its <code>index</code> color to the exact Red, Green, and Blue numbers below, swap its ground textures or <code>foliage</code> layers however you like, and save your mod.</li>
-          <li>Back in this editor, click <code>Add Mod Files</code> and pick your <code>.mod</code> file. Your custom biome immediately appears in the left palette by name — paint it anywhere on the map and export.</li>
+          <li>Back in this editor, click <code>Add Mod Files</code> and pick your <code>.mod</code> file. Your custom biome immediately appears in the left palette by name: paint it anywhere on the map and export.</li>
         </ol>
         <div class="demo-box">
           <div class="panel-title">Unused Biome Color Generator</div>
@@ -745,7 +745,7 @@
   async function loadFileEntries(entries) {
     // entries: array of { relPath: lowercased forward-slash path, getArrayBuffer: async () => ArrayBuffer, getBlob: async () => Blob }
     setStatus('Loading Kenshi files...');
-    const baseOrder = ['data/gamedata.base', 'data/newworld.mod', 'data/dialogue.mod', 'data/rebirth.mod'];
+    const baseOrder = ['data/gamedata.base', 'data/newwworld.mod', 'data/dialogue.mod', 'data/rebirth.mod'];
     const byRel = new Map();
     for (const e of entries) byRel.set(e.relPath, e);
 
@@ -1521,11 +1521,11 @@
     badge.className = 'badge ' + (activeCount > 5 ? 'err' : (activeCount === 5 ? 'warn' : 'ok'));
     badge.textContent = `${activeCount} / 5 biomes`;
     if (activeCount === 0) {
-      text.textContent = 'Empty cell — click biomes above to test how the 5-biome limit works.';
+      text.textContent = 'Empty cell: click biomes above to test how the 5-biome limit works.';
     } else if (activeCount < 5) {
       text.textContent = `Safe! Kenshi can render and spawn foliage for all ${activeCount} biome(s) in this cell.`;
     } else if (activeCount === 5) {
-      text.textContent = 'Full (5/5). This cell shows amber on the grid — adding one more biome will break the limit.';
+      text.textContent = 'Full (5/5). This cell shows amber on the grid: adding one more biome will break the limit.';
     } else {
       text.textContent = `Over limit (${activeCount}/5)! This cell turns red on the grid. Remove a biome or enable Auto-fix on export.`;
     }
@@ -1554,7 +1554,7 @@
     document.getElementById('genHex').textContent = hex;
     document.getElementById('genRgb').textContent = `FCS index color: R ${r}, G ${g}, B ${b}`;
     document.getElementById('genNote').textContent = state.biomes.length > 0
-      ? `Checked against all ${state.biomes.length} loaded biomes and ${state.biomeGroups.length} regions — no collision.`
+      ? `Checked against all ${state.biomes.length} loaded biomes and ${state.biomeGroups.length} regions: no collision.`
       : 'Load your Kenshi folder first if you want this checked against all 75 base-game biomes.';
   }
 
@@ -1635,11 +1635,11 @@
         fbShotStatus.textContent = 'Screenshot copied! Click Open GitHub Issue and press Ctrl+V in the description box.';
         return;
       } catch (err) {
-        fbShotStatus.textContent = 'Clipboard blocked by browser — use Save Screenshot PNG and drag it onto GitHub instead.';
+        fbShotStatus.textContent = 'Clipboard blocked by browser: use Save Screenshot PNG and drag it onto GitHub instead.';
         return;
       }
     }
-    fbShotStatus.textContent = 'Clipboard image copy is not supported in this browser — use Save Screenshot PNG instead.';
+    fbShotStatus.textContent = 'Clipboard image copy is not supported in this browser: use Save Screenshot PNG instead.';
   });
 
   document.getElementById('btnFbSaveShot').addEventListener('click', async () => {
@@ -1650,7 +1650,7 @@
     a.href = url; a.download = 'kenshi-biome-editor-screenshot.png';
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
-    fbShotStatus.textContent = 'Saved kenshi-biome-editor-screenshot.png — drag and drop it into the GitHub issue box.';
+    fbShotStatus.textContent = 'Saved kenshi-biome-editor-screenshot.png: drag and drop it into the GitHub issue box.';
   });
 
   document.getElementById('btnFbSubmit').addEventListener('click', () => {

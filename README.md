@@ -52,6 +52,12 @@ This editor handles all of that in one place:
 4. Enter your mod's folder name and click `Export Mod ZIP` (or `Save Directly to Mod Folder`).
 5. Place the exported folder inside `Kenshi/mods/`, create or keep a matching `<ModName>.mod` file inside it, and enable the mod in RE_Kenshi or MeitouClient.
 
+## Companion desktop tool (heightmap and clean-slate map clearing)
+
+If you are also replacing Kenshi's 537 MB terrain heightmap (`fullmap.tif`) or clearing vanilla buildings, towns, roads, road paint, map features, and placed fog volumes into a clean-slate world, use the companion standalone Windows utility:
+
+https://github.com/teppuM/kenshi-world-map-tool
+
 ## Building from source
 
 The live page (`index.html`) is built from `core.js` and `template.html` with Node.js:

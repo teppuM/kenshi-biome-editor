@@ -1,0 +1,45 @@
+# Kenshi Biome Map Editor
+
+A zero-install browser tool for editing Kenshi's biome map (`biomemap.png`) and weather-region map (`areasmap.tga`), and compiling the matching `blendinfo.dat`, `blendMap.png`, and `RE_Kenshi.json` files automatically.
+
+Exported mods work in both original Kenshi (with RE_Kenshi) and MeitouClient (`https://meitou.kenshi.wiki`).
+
+## Use it online
+
+Open the live editor directly in your browser (no download or installation required):
+
+https://teppum.github.io/kenshi-biome-editor/
+
+Everything runs locally inside your browser - none of your game files are uploaded anywhere. You can also download `index.html` from this repository and double-click it to run completely offline.
+
+## What it does
+
+In Kenshi, foliage spawning and terrain textures depend on three files staying in sync: `biomemap.png` (flat biome colors), `blendinfo.dat` (the binary table and quadtree listing up to five biomes per 2-by-2-zone cell), and `blendMap.png` (per-pixel texture weights for those five slots).
+
+This editor handles all of that in one place:
+
+- Reads your Kenshi install (`gamedata.base`, `Newwworld.mod`, `Dialogue.mod`, `rebirth.mod`, plus any extra `.mod` files you add) so you paint with named biomes instead of raw color codes.
+- Shows a faint terrain preview (`distant.png`) and the 32-by-32 cell grid so you know where coastlines and mountains sit and immediately see any cell approaching or exceeding the five-biome limit.
+- Includes hard-edged Brush, Flood Fill, Eyedropper, 30-step Undo/Redo, zoom, and pan, plus drag-and-drop import for `biomemap.png` or `areasmap.tga` files painted in Photoshop, Krita, or GIMP.
+- Includes a second tab for `areasmap.tga` (weather regions, zone names, and roaming squads).
+- Compiles valid `blendinfo.dat`, `blendMap.png` (crisp or 1-pixel smooth border blend), `biomemap.png`, and `RE_Kenshi.json` into a ready-to-extract mod archive (or saves directly to a mod folder in Chrome and Edge).
+
+## Quick start
+
+1. Open the editor and click `Open Kenshi Folder`, then choose your main Kenshi installation folder (the one containing `data`).
+2. Paint biomes on the map, or click `Import Map Image` to load a `biomemap.png` you already painted in another program.
+3. Make sure the right-hand validation panel shows `Valid` (zero cells over five biomes), or enable `Auto-fix cells over 5 biomes on export`.
+4. Enter your mod's folder name and click `Export Mod ZIP` (or `Save Directly to Mod Folder`).
+5. Place the exported folder inside `Kenshi/mods/`, create or keep a matching `<ModName>.mod` file inside it, and enable the mod in RE_Kenshi or MeitouClient.
+
+## Building from source
+
+The live page (`index.html`) is built from `core.js` and `template.html` with Node.js:
+
+```
+node build.mjs
+```
+
+## License
+
+The Unlicense (public domain). See `LICENSE`.
